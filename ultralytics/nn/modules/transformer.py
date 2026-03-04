@@ -643,6 +643,10 @@ class DeformableTransformerDecoderLayer(nn.Module):
         self.linear2 = nn.Linear(d_ffn, d_model)
         self.dropout4 = nn.Dropout(dropout)
         self.norm3 = nn.LayerNorm(d_model)
+        # risidual (d'apres le papier performance imporvement of yolov8-rtdetr)
+        # Residual block after FFN (paper)
+        self.dropout5 = nn.Dropout(dropout)
+        self.norm4 = nn.LayerNorm(d_model)
 
     @staticmethod
     def with_pos_embed(tensor: torch.Tensor, pos: torch.Tensor | None) -> torch.Tensor:
@@ -650,17 +654,13 @@ class DeformableTransformerDecoderLayer(nn.Module):
         return tensor if pos is None else tensor + pos
 
     def forward_ffn(self, tgt: torch.Tensor) -> torch.Tensor:
-        """Perform forward pass through the Feed-Forward Network part of the layer.
-
-        Args:
-            tgt (torch.Tensor): Input tensor.
-
-        Returns:
-            (torch.Tensor): Output tensor after FFN.
-        """
         tgt2 = self.linear2(self.dropout3(self.act(self.linear1(tgt))))
         tgt = tgt + self.dropout4(tgt2)
-        return self.norm3(tgt)
+        tgt = self.norm3(tgt)
+
+        # Residual block after FFN (paper)
+        tgt = self.norm4(tgt + self.dropout5(tgt))
+        return tgt
 
     def forward(
         self,
